@@ -8,7 +8,7 @@ Este proyecto implementa un sistema para la resolución automática del juego So
 
 ---
 
-## 📋 Descripción
+##  Descripción
 
 El objetivo es resolver niveles de Sokoban modelados como problemas de búsqueda. El proyecto incluye:
 
@@ -24,7 +24,7 @@ El objetivo es resolver niveles de Sokoban modelados como problemas de búsqueda
 
 ---
 
-## 🚀 Instalación
+##  Instalación
 
 Requisitos previos: Python 3.8+
 
@@ -39,7 +39,7 @@ pip install -r requirements.txt
 
 ---
 
-## 💻 Uso
+## Uso
 
 El punto de entrada principal es `main.py`.
 
@@ -75,7 +75,7 @@ python main.py --render record --output-video demo.mp4
 
 ---
 
-## 📊 Experimentos y Gráficas
+##  Experimentos y Gráficas
 
 El proyecto incluye scripts en la carpeta `experiments/` para generar las gráficas de la memoria:
 
@@ -93,7 +93,7 @@ El proyecto incluye scripts en la carpeta `experiments/` para generar las gráfi
 
 ---
 
-## 📁 Estructura del Proyecto
+##  Estructura del Proyecto
 
 *   `sokoban/`: Lógica del juego (Estado, Reglas, Generador).
 *   `solver/`: Implementación de algoritmos (BFS, DFS, A*, Heurísticas).
@@ -103,5 +103,5 @@ El proyecto incluye scripts en la carpeta `experiments/` para generar las gráfi
 
 ---
 
-## 👥 Autores
+##  Autores
 *   Grupo de Trabajo - DAA
