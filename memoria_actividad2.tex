@@ -1,0 +1,250 @@
+\documentclass[11pt,a4paper]{article}
+
+% --- Paquetes básicos ---
+\usepackage[spanish,es-noquoting,es-nolists]{babel}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{microtype}
+\usepackage{lmodern}
+\usepackage[a4paper,margin=2.2cm]{geometry}
+\usepackage{setspace}
+\setstretch{1.08}
+
+% --- Matemáticas y tablas ---
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{colortbl}
+\usepackage{rotating}
+\usepackage{adjustbox}
+\usepackage[table,xcdraw]{xcolor}
+\usepackage{array}
+\usepackage{longtable}
+\usepackage{multirow}
+\usepackage{enumitem}
+\setlist{nosep,leftmargin=*}
+
+% --- Figuras ---
+\usepackage{graphicx}
+\usepackage{caption}
+\captionsetup[table]{name=Tabla}
+\usepackage{subcaption}
+\usepackage{float}
+
+% --- Código fuente ---
+\usepackage{listings}
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  breaklines=true,
+  frame=single,
+  language=Python,
+  aboveskip=0.5em,
+  belowskip=0.5em
+}
+
+% --- Enlaces y referencias ---
+\usepackage{hyperref}
+\hypersetup{colorlinks=true,linkcolor=black,urlcolor=blue,citecolor=black}
+
+% --- Comandos útiles ---
+\newcommand{\bigO}{\mathcal{O}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+% --- Espacio entre párrafos ---
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{1em}
+
+% --- Definiciones ---
+\theoremstyle{definition}
+\newtheorem{definition}{Definición}
+
+\begin{document}
+
+%---------------------- Portada ----------------------%
+\thispagestyle{empty}
+\begingroup
+    \centering
+    \LARGE \textbf{Actividad 2: Algoritmos para problemas NP}\\[0.3em]
+    \Large Diseño Avanzado de Algoritmos\\[0.4em]
+    \normalsize 15/12/2025\\[0.4em]
+    \small
+    Pablo Bourdelande García \quad
+    Juan María Pamies García \quad
+    Antonio Serrano Fernández\\
+    Carlos Torres Cid \quad
+    Jon Zarate Martinez\\[0.2em]
+    Grado en Ingeniería Informática -- UNIR\par
+\endgroup
+\rule{\textwidth}{0.4pt}
+\vspace{0.3em}
+
+\tableofcontents
+\vspace{0.8em}
+
+%====================== 1. INTRODUCCIÓN ======================%
+\section{Introducción}
+
+El juego Sokoban, creado en 1981 por Hiroyuki Imabayashi, plantea un desafío aparentemente sencillo: un trabajador de almacén debe empujar cajas hasta ubicarlas sobre marcadores de destino. Sin embargo, bajo esta premisa simple se esconde uno de los problemas computacionales más complejos estudiados en el ámbito de la inteligencia artificial y la teoría de la complejidad.
+
+El presente trabajo aborda Sokoban como caso de estudio para ilustrar las propiedades fundamentales de los problemas NP-completos. En particular, nos interesa demostrar empíricamente la \emph{asimetría} característica de esta clase de problemas: mientras que encontrar una solución puede requerir explorar un número exponencial de estados, verificar que una solución propuesta es correcta resulta trivialmente eficiente.
+
+Para alcanzar este objetivo, hemos desarrollado un sistema completo que incluye un motor de juego con representación formal del estado, un generador procedural de niveles que garantiza la resolubilidad, cuatro algoritmos de búsqueda con diferentes estrategias (desde búsquedas ciegas hasta métodos informados con heurísticas avanzadas), y un módulo de visualización interactiva. Este enfoque integral nos permite no solo resolver instancias del problema, sino también analizar cuantitativamente el comportamiento de cada algoritmo ante dificultades crecientes.
+
+La memoria se estructura en seis secciones. Tras esta introducción, la Sección 2 formaliza el problema y justifica su relevancia teórica. La Sección 3 detalla las decisiones de diseño e implementación, con especial énfasis en el generador procedural y las heurísticas desarrolladas. Las Secciones 4 y 5 presentan los experimentos realizados y sus resultados. Finalmente, la Sección 6 recoge las conclusiones y propone líneas de trabajo futuro.
+
+%====================== 2. SOKOBAN COMO PROBLEMA NP ======================%
+\section{Sokoban como problema NP-completo}
+
+\subsection{Formalización del problema}
+
+Para estudiar Sokoban desde una perspectiva algorítmica, es necesario establecer una definición formal del problema. Un \emph{estado} del juego puede representarse como una tupla $s = (G, P, B, T)$, donde $G \subseteq \mathbb{Z}^2$ representa el conjunto de celdas transitables del tablero (aquellas que no son muros), $P \in G$ indica la posición actual del jugador, $B \subset G$ es el conjunto de posiciones ocupadas por las $k$ cajas, y $T \subset G$ es el conjunto de $k$ objetivos donde deben colocarse.
+
+Las acciones disponibles corresponden a movimientos en las cuatro direcciones cardinales, que podemos representar como $\Delta = \{(-1,0), (1,0), (0,-1), (0,1)\}$. Un movimiento $\delta \in \Delta$ es válido en dos situaciones: si la celda destino está libre (no es muro ni contiene caja), el jugador simplemente se desplaza; si la celda destino contiene una caja y la celda inmediatamente posterior está libre, el jugador empuja la caja. Formalmente, el empuje transforma el estado según:
+\begin{equation}
+P' = P + \delta, \quad B' = (B \setminus \{P + \delta\}) \cup \{P + 2\delta\}
+\end{equation}
+
+La condición de victoria se satisface cuando todas las cajas ocupan posiciones objetivo, es decir, cuando $B = T$. Nótese que las cajas solo pueden empujarse, nunca tirarse, lo que genera situaciones irreversibles (\emph{deadlocks}) donde una caja queda atrapada sin posibilidad de alcanzar ningún objetivo.
+
+\subsection{Complejidad computacional}
+
+El problema de Sokoban puede formularse de dos maneras complementarias. La \emph{versión de decisión} pregunta si, dado un estado inicial, existe alguna secuencia de movimientos que conduzca a la victoria. La \emph{versión de búsqueda} requiere encontrar explícitamente dicha secuencia. Culberson demostró en 1998 que Sokoban es \textbf{PSPACE-completo}, una clase que contiene a NP y que se caracteriza por problemas cuya resolución puede requerir espacio polinómico pero tiempo potencialmente exponencial.
+
+El tamaño del espacio de estados ilustra la magnitud del desafío. Para un tablero con $n \times m$ celdas libres y $k$ cajas, el número de estados posibles viene dado por:
+\begin{equation}
+|S| = \bigO\left( n \cdot m \cdot \binom{nm}{k} \right) = \bigO\left( \frac{(nm)^{k+1}}{k!} \right)
+\end{equation}
+
+Esta expresión crece de forma explosiva con el tamaño del tablero y el número de cajas. Un tablero modesto de $10 \times 10$ con solo 3 cajas genera aproximadamente $10^8$ estados posibles; con 5 cajas, la cifra supera $10^{12}$. Esta explosión combinatoria explica por qué los algoritmos de búsqueda ciega resultan impracticables incluso para instancias de tamaño moderado.
+
+\subsection{La asimetría fundamental: búsqueda versus verificación}
+
+La propiedad definitoria de los problemas NP es la dramática diferencia entre el coste de encontrar una solución y el coste de verificarla. En el caso de Sokoban, esta asimetría se manifiesta con claridad: mientras que la búsqueda puede requerir explorar un número exponencial de estados ($\bigO(b^d)$, donde $b$ es el factor de ramificación y $d$ la profundidad de la solución), la verificación de una secuencia candidata de $L$ movimientos tiene coste \emph{lineal} ($\bigO(L)$), ya que basta con simular cada movimiento y comprobar que el estado final satisface la condición de victoria.
+
+Esta asimetría constituye el núcleo de los experimentos presentados en la Sección 4, donde medimos empíricamente ambos costes y confirmamos que el ratio entre ellos crece varios órdenes de magnitud a medida que aumenta la dificultad de los niveles.
+
+%====================== 3. DECISIONES DE DISEÑO ======================%
+\section{Decisiones de diseño}
+
+El desarrollo del sistema ha seguido el principio de separación de responsabilidades, organizando el código en módulos especializados. El paquete \texttt{sokoban/} contiene la lógica del juego: representación del estado, reglas de transición, parser de niveles y generador procedural. El paquete \texttt{solver/} agrupa los algoritmos de búsqueda junto con las funciones heurísticas. Finalmente, \texttt{visualization/} gestiona la interfaz gráfica con Pygame.
+
+\subsection{Representación del estado}
+
+Una decisión fundamental fue implementar el estado del juego como una estructura \emph{inmutable}. En Python, esto se consigue mediante el decorador \texttt{@dataclass(frozen=True)}, que genera automáticamente una clase cuyos atributos no pueden modificarse tras la instanciación. Esta inmutabilidad aporta dos ventajas críticas para los algoritmos de búsqueda.
+
+En primer lugar, permite utilizar los estados directamente como claves en diccionarios y conjuntos (son \emph{hasheables}), lo que simplifica enormemente la detección de estados ya visitados. En segundo lugar, elimina la posibilidad de efectos secundarios: cuando un algoritmo explora un sucesor y posteriormente retrocede (\emph{backtracking}), el estado original permanece intacto sin necesidad de operaciones explícitas de copia o restauración.
+
+El estado almacena la estructura del tablero (una tupla de tuplas de caracteres, también inmutable), la posición del jugador, y dos conjuntos \texttt{frozenset} para las cajas y los objetivos. Esta representación tiene un coste espacial proporcional al tamaño del tablero más el número de cajas, y permite comparar estados en tiempo constante mediante sus hashes.
+
+\subsection{Generación procedural de niveles}
+
+Uno de los componentes más elaborados del sistema es el generador procedural de niveles, que implementa el algoritmo conocido como \emph{Reverse Walk} o caminata inversa. A diferencia de enfoques que generan tableros aleatorios y posteriormente verifican su resolubilidad (lo cual puede requerir múltiples intentos fallidos), el Reverse Walk garantiza \emph{por construcción} que todo nivel generado tiene solución.
+
+El principio subyacente es elegante: en lugar de partir de un problema y buscar su solución, partimos de la solución y construimos el problema. El algoritmo comienza con un estado resuelto, donde todas las cajas ya ocupan sus objetivos. A continuación, aplica iterativamente movimientos \emph{inversos}, desplazando cajas \emph{hacia atrás} (operación equivalente a ``tirar'' de ellas, el movimiento PULL que no existe en el juego real). Tras un número configurable de pasos, el estado resultante constituye el nivel inicial que el jugador deberá resolver.
+
+Cada paso del Reverse Walk requiere verificar que el movimiento inverso es físicamente posible: la celda destino de la caja debe estar libre, y el jugador debe poder alcanzar la posición desde la que ``tiraría''. Esta última condición se verifica mediante una búsqueda BFS que comprueba si existe un camino transitable desde la posición actual del jugador hasta la posición requerida, considerando las cajas como obstáculos temporales.
+
+Durante el desarrollo detectamos que el generador básico producía ocasionalmente niveles \emph{triviales}, con soluciones mucho más cortas que el número de pasos de mezcla solicitado. Esto ocurría cuando el random walk se ``atascaba'' prematuramente (sin encontrar movimientos válidos) o cuando oscilaba moviendo repetidamente la misma caja de un lado a otro. Implementamos tres mejoras para abordar estos problemas:
+
+La primera mejora consiste en un \emph{wrapper con reintentos}. La función principal \texttt{generate\_level()} invoca internamente a \texttt{\_generate\_candidate()} y verifica que el número de movimientos efectivos alcance al menos el 60\% del objetivo. Si no se cumple este umbral, se reintenta con una semilla modificada, hasta un máximo de 20 intentos, retornando finalmente el mejor resultado obtenido.
+
+La segunda mejora es la \emph{prevención de oscilaciones}. Tras cada movimiento exitoso, registramos la caja movida y la dirección. En el siguiente paso, prohibimos explícitamente el movimiento inverso sobre esa misma caja, forzando al algoritmo a explorar otras opciones.
+
+La tercera mejora es el \emph{tracking de complejidad real}. La función interna retorna tanto el nivel generado como el contador de movimientos efectivos realizados, permitiendo al wrapper evaluar objetivamente la calidad del resultado.
+
+\subsection{Algoritmos de búsqueda}
+
+Se han implementado cuatro algoritmos que representan el espectro desde las búsquedas ciegas hasta los métodos informados. \textbf{BFS} (Breadth-First Search) explora el espacio de estados nivel por nivel, garantizando encontrar la solución óptima en número de movimientos, pero con un consumo de memoria exponencial $\bigO(b^d)$. \textbf{DFS} (Depth-First Search) utiliza una pila en lugar de una cola, reduciendo drásticamente el consumo de memoria a $\bigO(d)$, pero sin garantía de optimalidad y con riesgo de explorar ramas infinitas si no se limita la profundidad.
+
+\textbf{DFS con poda} mejora al anterior evitando revisitar estados que ya fueron alcanzados con menor profundidad. Esto elimina redundancias pero mantiene el carácter no óptimo del DFS básico. Finalmente, \textbf{A*} constituye el algoritmo más sofisticado del conjunto: utiliza una cola de prioridad ordenada por $f(n) = g(n) + h(n)$, donde $g(n)$ es el coste acumulado desde el estado inicial y $h(n)$ es una estimación heurística del coste restante. Si la heurística es \emph{admisible} (nunca sobreestima), A* garantiza encontrar la solución óptima expandiendo típicamente muchos menos nodos que BFS.
+
+\subsection{Heurísticas para A*}
+
+La eficacia de A* depende críticamente de la calidad de la función heurística. Hemos implementado dos niveles de sofisticación. La \emph{heurística básica} calcula la suma de distancias Manhattan desde cada caja hasta su objetivo más cercano:
+\begin{equation}
+h_{\text{basic}}(s) = \sum_{b \in B} \min_{t \in T} \left( |b_x - t_x| + |b_y - t_y| \right)
+\end{equation}
+
+Esta heurística es admisible porque ignora los obstáculos: el coste real de mover una caja nunca será menor que su distancia Manhattan al objetivo. Sin embargo, puede ser muy imprecisa en tableros con muros que obligan a rodeos significativos.
+
+La \emph{heurística avanzada} incorpora dos mejoras sustanciales. En primer lugar, pre-calcula mediante BFS inverso (desde todos los objetivos simultáneamente) la distancia real de empuje desde cada celda, considerando la presencia de muros. El mapa resultante se cachea para evitar recálculos. En segundo lugar, detecta \emph{deadlocks estáticos}: situaciones donde una caja está en una posición desde la cual es imposible alcanzar ningún objetivo. Los casos más comunes son las esquinas (caja con muros en dos direcciones perpendiculares) y las posiciones completamente inalcanzables. Cuando se detecta un deadlock, la heurística retorna infinito, podando inmediatamente toda la rama del árbol de búsqueda.
+
+Estas mejoras reducen drásticamente el número de nodos que A* necesita expandir, especialmente en niveles complejos donde los deadlocks son frecuentes.
+
+\subsection{Visualización}
+
+El módulo de visualización ofrece tres modos de operación. El modo \texttt{interactive} permite al usuario reproducir la solución paso a paso pulsando una tecla, ideal para presentaciones. El modo \texttt{auto} reproduce la solución automáticamente a una velocidad configurable. El modo \texttt{record} captura cada frame y genera un vídeo MP4 mediante OpenCV, útil para documentación. Todos los modos utilizan un sistema de sprites con temática visual coherente, con fallback a formas geométricas simples si los archivos de imagen no están disponibles. La Figura~\ref{fig:game_view} muestra una captura de la interfaz durante la reproducción de una solución.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.6\textwidth]{figuras/game_view.png}
+\caption{Captura de la interfaz gráfica del sistema mostrando un nivel en proceso de resolución. El jugador (sprite central) debe empujar las cajas hasta las posiciones objetivo marcadas.}
+\label{fig:game_view}
+\end{figure}
+
+%====================== 4. BÚSQUEDA VS VERIFICACIÓN ======================%
+\section{Análisis de búsqueda versus verificación}
+
+El primer experimento tiene como objetivo demostrar empíricamente la propiedad definitoria de los problemas NP: la asimetría entre el coste de encontrar una solución y el coste de verificarla. Para ello diseñamos un protocolo experimental que mide ambas magnitudes sobre niveles de dificultad creciente.
+
+\subsection{Metodología}
+
+Utilizamos exclusivamente el algoritmo A* para la fase de búsqueda, por ser el más eficiente de los implementados. Los niveles se generan con tamaño inicial $8 \times 8$, incrementándose en 2 unidades por episodio, y con un parámetro \texttt{scramble} inicial de 20 que crece en 6 por episodio. Para cada configuración de dificultad se ejecutan 10 repeticiones con semillas distintas, descartando aquellas instancias que A* no logra resolver dentro del límite de nodos establecido.
+
+Para cada instancia resuelta medimos tres magnitudes: el tiempo de búsqueda $T_s$ (tiempo transcurrido hasta que A* encuentra la solución), el número de nodos expandidos $N$ (como proxy de complejidad independiente del hardware), y el tiempo de verificación $T_v$ (tiempo para simular la secuencia de movimientos encontrada y confirmar que alcanza el estado objetivo).
+
+\subsection{Resultados e interpretación}
+
+Los resultados confirman rotundamente la predicción teórica. El tiempo de búsqueda crece de forma aproximadamente exponencial con la dificultad, reflejando la explosión combinatoria del espacio de estados. En contraste, el tiempo de verificación permanece prácticamente constante, en el rango de microsegundos, ya que su complejidad es lineal respecto a la longitud de la solución $\bigO(L)$.
+
+El ratio $T_s / T_v$ crece varios órdenes de magnitud a medida que aumenta la dificultad, pasando de valores cercanos a 100 en niveles sencillos a superar $10^5$ en los más complejos. Esta diferencia cuantitativa ilustra de manera tangible el concepto abstracto de la clase NP: dada una solución candidata, verificar su corrección es trivial, pero encontrarla puede requerir un esfuerzo computacional inmenso. La Figura~\ref{fig:asymmetry} visualiza esta asimetría.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{figuras/complexity_asymmetry.png}
+\caption{Asimetría entre búsqueda y verificación. El eje izquierdo (escala logarítmica) muestra el tiempo de búsqueda con A*, que crece exponencialmente. El eje derecho muestra el tiempo de verificación, prácticamente constante.}
+\label{fig:asymmetry}
+\end{figure}
+
+%====================== 5. COMPARATIVA DE ALGORITMOS ======================%
+\section{Análisis comparativo de algoritmos de búsqueda}
+
+El segundo experimento compara el rendimiento de los cuatro algoritmos implementados cuando se enfrentan a los mismos niveles. El objetivo es cuantificar las diferencias entre estrategias de búsqueda ciegas e informadas, y observar cómo estas diferencias se amplifican con la dificultad.
+
+\subsection{Diseño experimental}
+
+El experimento ejecuta 50 episodios de dificultad creciente, con 10 repeticiones por episodio para calcular promedios estadísticamente significativos. El tamaño del tablero crece desde $8 \times 8$ hasta $57 \times 57$, mientras que el parámetro \texttt{scramble} va de 50 a 540. Se establece un límite de seguridad de 100.000 nodos expandidos; cualquier algoritmo que alcance este \emph{cutoff} se considera fallido para esa instancia.
+
+Un aspecto crucial del diseño es que todos los algoritmos reciben exactamente el mismo nivel en cada episodio, ya que comparten la misma semilla de generación. Esto permite una comparación directa y elimina la variabilidad introducida por diferencias entre instancias.
+
+\subsection{Resultados}
+
+Las gráficas generadas revelan patrones claramente diferenciados. Los algoritmos no informados (\textbf{BFS} y \textbf{DFS}) muestran un crecimiento exponencial en el número de nodos expandidos, alcanzando el \emph{cutoff} en episodios intermedios y fallando sistemáticamente en los niveles más difíciles. \textbf{DFS con poda} mejora respecto al DFS básico al evitar revisitar estados redundantes, pero sigue sin poder competir con los métodos informados en instancias complejas.
+
+\textbf{A*} destaca por mantener un crecimiento mucho más controlado gracias a su heurística con detección de deadlocks. Incluso en los episodios finales, donde los demás algoritmos han abandonado, A* continúa encontrando soluciones con un número de nodos expandidos varios órdenes de magnitud inferior.
+
+Las curvas presentan cruces ocasionales, donde un algoritmo supuestamente inferior obtiene mejores resultados que otro superior en un episodio concreto. Este fenómeno se explica por la variabilidad inherente a los niveles generados aleatoriamente: ocasionalmente, un nivel con topología favorable puede ser ``fácil'' para DFS (que encuentra una solución por suerte siguiendo una rama prometedora) pero difícil para BFS (que debe explorar todo el nivel antes de encontrar la solución óptima). Estos cruces puntuales no invalidan la tendencia general, claramente visible en el panel suavizado mediante media móvil (Figura~\ref{fig:multisolver}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figuras/multisolver_comparison.png}
+\caption{Comparativa de algoritmos de búsqueda. Panel superior: nodos expandidos (escala logarítmica) por episodio. Panel inferior: tendencia suavizada mediante media móvil. A* (línea inferior) mantiene un crecimiento controlado frente a la explosión de BFS y DFS.}
+\label{fig:multisolver}
+\end{figure}
+
+%====================== 6. CONCLUSIONES ======================%
+\section{Conclusiones}
+
+El presente trabajo ha permitido explorar en profundidad las características computacionales del problema de Sokoban, confirmando su naturaleza de problema PSPACE-completo y demostrando empíricamente las propiedades fundamentales de esta clase de complejidad.
+
+Los experimentos de búsqueda versus verificación han ilustrado de manera cuantitativa la asimetría que define a los problemas NP: mientras que verificar una solución tiene coste lineal, encontrarla puede requerir explorar un número exponencial de estados. Esta diferencia, que crece varios órdenes de magnitud con la dificultad, justifica el interés teórico y práctico en desarrollar algoritmos de búsqueda eficientes.
+
+La comparativa de algoritmos ha revelado que las estrategias no informadas resultan impracticables incluso para instancias de complejidad moderada. El algoritmo A*, equipado con una heurística que considera distancias reales y detecta deadlocks estáticos, se posiciona como la elección claramente superior, manteniendo un rendimiento controlado donde los demás fallan.
+
+El generador procedural de niveles ha demostrado ser un componente valioso del sistema, permitiendo producir de manera reproducible instancias de dificultad controlada con garantía de resolubilidad. Las mejoras implementadas (reintentos, prevención de oscilaciones, tracking de complejidad) han sido esenciales para obtener niveles desafiantes pero no triviales.
+
+Entre las \textbf{limitaciones} del trabajo cabe mencionar que el generador está actualmente restringido a configuraciones de 1 a 4 cajas, que la heurística no detecta deadlocks dinámicos más sofisticados (como los \emph{freeze deadlocks} o los deadlocks por asignación bipartita imposible), y que el coste computacional de los experimentos completos resulta elevado.
+
+Como \textbf{líneas futuras} se plantea la implementación de Pattern Databases para heurísticas más informadas, la detección de deadlocks dinámicos, la exploración de asignaciones bipartitas óptimas mediante el algoritmo húngaro para múltiples cajas, la comparación con planificadores automáticos basados en PDDL, y la paralelización de la búsqueda. También resultaría interesante introducir el movimiento de tirar (PULL) como variante del problema, y desarrollar una visualización en tiempo real que permita observar cómo cada algoritmo explora el espacio de estados.
+
+\end{document}
